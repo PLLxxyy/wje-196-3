@@ -621,6 +621,260 @@
         border-radius: 8px;
       }
 
+      /* ===== EXPLORING PET ===== */
+      .cell.pet-exploring {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      .cell.pet-exploring:active { cursor: not-allowed; }
+      .exploring-badge {
+        position: absolute;
+        top: 2px;
+        right: 2px;
+        font-size: 8px;
+        background: rgba(79, 195, 247, 0.9);
+        color: #fff;
+        padding: 1px 4px;
+        border-radius: 4px;
+        font-weight: 600;
+      }
+      @keyframes exploring-pulse {
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(0.95); }
+      }
+      .exploring-anim {
+        animation: exploring-pulse 1.5s ease-in-out infinite;
+      }
+
+      /* ===== EXPEDITION PAGE ===== */
+      .exp-section {
+        background: var(--card);
+        border-radius: 16px;
+        padding: 16px;
+        border: 1px solid var(--border);
+        margin-bottom: 16px;
+      }
+      .exp-section-title {
+        font-size: 16px;
+        font-weight: 700;
+        margin-bottom: 12px;
+        color: var(--text);
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .exp-full-hint {
+        background: rgba(239, 83, 80, 0.1);
+        border: 1px solid rgba(239, 83, 80, 0.3);
+        color: var(--danger);
+        padding: 10px 14px;
+        border-radius: 10px;
+        font-size: 13px;
+        margin-bottom: 12px;
+      }
+      .exp-pet-pool {
+        margin-bottom: 16px;
+      }
+      .exp-pool-header {
+        font-size: 13px;
+        color: var(--text-dim);
+        margin-bottom: 10px;
+      }
+      .exp-pet-grid {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .exp-pet-chip {
+        background: rgba(0,0,0,0.3);
+        border: 2px solid var(--border);
+        border-radius: 10px;
+        padding: 6px 10px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+        transition: all 0.2s;
+      }
+      .exp-pet-chip:hover { background: rgba(255,255,255,0.05); }
+      .exp-pet-chip.exp-pet-selected {
+        border-color: var(--accent);
+        background: rgba(79, 195, 247, 0.15);
+      }
+      .exp-pet-emoji { font-size: 20px; }
+      .exp-pet-label {
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--text);
+      }
+      .exp-empty {
+        text-align: center;
+        padding: 30px;
+        color: var(--text-dim);
+        font-size: 13px;
+      }
+      .exp-team-preview {
+        background: rgba(79, 195, 247, 0.1);
+        border: 1px solid rgba(79, 195, 247, 0.3);
+        border-radius: 12px;
+        padding: 12px;
+        margin-bottom: 16px;
+      }
+      .exp-team-label {
+        font-size: 12px;
+        color: var(--accent);
+        font-weight: 600;
+        margin-bottom: 8px;
+      }
+      .exp-team-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-bottom: 8px;
+      }
+      .exp-team-member {
+        background: rgba(0,0,0,0.3);
+        border: 2px solid var(--border);
+        border-radius: 8px;
+        padding: 4px 8px;
+        font-size: 12px;
+      }
+      .exp-team-stats {
+        font-size: 12px;
+        color: var(--text-dim);
+      }
+      .exp-team-stats strong { color: var(--text); }
+      .exp-duration-row {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 8px;
+        margin-bottom: 16px;
+      }
+      .exp-duration-btn {
+        background: rgba(0,0,0,0.3);
+        border: 2px solid var(--border);
+        border-radius: 10px;
+        padding: 10px 6px;
+        cursor: pointer;
+        transition: all 0.2s;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 2px;
+      }
+      .exp-duration-btn:hover { background: rgba(255,255,255,0.05); }
+      .exp-duration-btn.exp-duration-active {
+        border-color: var(--accent);
+        background: rgba(79, 195, 247, 0.15);
+      }
+      .exp-dur-emoji { font-size: 20px; }
+      .exp-dur-hours {
+        font-size: 11px;
+        color: var(--text-dim);
+      }
+      .exp-reward-preview {
+        background: rgba(255, 215, 0, 0.1);
+        border: 1px solid rgba(255, 215, 0, 0.3);
+        border-radius: 10px;
+        padding: 10px 14px;
+        margin-bottom: 16px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .exp-preview-label {
+        font-size: 13px;
+        color: var(--gold);
+        font-weight: 600;
+      }
+      .exp-preview-item {
+        font-size: 13px;
+        background: rgba(0,0,0,0.3);
+        padding: 4px 8px;
+        border-radius: 6px;
+      }
+      .exp-dispatch-btn {
+        width: 100%;
+      }
+      .exp-log-list {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .exp-card {
+        background: rgba(0,0,0,0.3);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 12px;
+        transition: all 0.2s;
+      }
+      .exp-card.exp-card-done {
+        border-color: rgba(102, 187, 106, 0.4);
+        background: rgba(102, 187, 106, 0.1);
+      }
+      .exp-card.exp-card-claimed {
+        opacity: 0.5;
+      }
+      .exp-card-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 8px;
+      }
+      .exp-card-pets {
+        font-size: 13px;
+        color: var(--text-dim);
+      }
+      .exp-card-status {
+        font-size: 12px;
+        font-weight: 600;
+        padding: 3px 8px;
+        border-radius: 6px;
+      }
+      .exp-status-active {
+        background: rgba(79, 195, 247, 0.2);
+        color: var(--accent);
+      }
+      .exp-status-done {
+        background: rgba(102, 187, 106, 0.2);
+        color: var(--success);
+      }
+      .exp-status-claimed {
+        background: rgba(158, 158, 158, 0.2);
+        color: var(--text-dim);
+      }
+      .exp-card-progress {
+        height: 6px;
+        background: rgba(0,0,0,0.3);
+        border-radius: 3px;
+        overflow: hidden;
+        margin-bottom: 8px;
+      }
+      .exp-card-bar {
+        height: 100%;
+        background: linear-gradient(90deg, #4fc3f7, #66bb6a);
+        border-radius: 3px;
+        transition: width 1s ease;
+      }
+      .exp-card-rewards {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-bottom: 10px;
+      }
+      .exp-reward-tag {
+        font-size: 12px;
+        background: rgba(255, 215, 0, 0.15);
+        color: var(--gold);
+        padding: 3px 8px;
+        border-radius: 6px;
+        font-weight: 600;
+      }
+      .exp-claim-btn {
+        width: 100%;
+      }
+
       /* ===== RESPONSIVE ===== */
       @media (max-width: 360px) {
         .pet-avatar { font-size: 28px; }

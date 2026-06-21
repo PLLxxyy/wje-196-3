@@ -3,6 +3,20 @@ export interface Pet {
   level: number;
 }
 
+export interface ExpeditionReward {
+  type: 'gold' | 'egg';
+  amount?: number;
+  eggId?: string;
+}
+
+export interface Expedition {
+  petIds: string[];
+  startTime: number;
+  duration: number;
+  rewards: ExpeditionReward[];
+  claimed: boolean;
+}
+
 export interface GameState {
   grid: (Pet | null)[];
   collected: Record<number, boolean>;
@@ -11,6 +25,7 @@ export interface GameState {
   lastCheckinDate: string | null;
   totalMerges: number;
   highestLevel: number;
+  expeditions: Expedition[];
 }
 
 const STORAGE_KEY = 'pet-merge-save';
@@ -43,6 +58,7 @@ function defaultState(): GameState {
     lastCheckinDate: null,
     totalMerges: 0,
     highestLevel: 1,
+    expeditions: [],
   };
 }
 
@@ -90,4 +106,18 @@ export function pickWeightedLevel(min: number, max: number): number {
     if (r <= 0) return min + i;
   }
   return min;
+}
+
+export function isPetExploring(petId: string, expeditions: Expedition[]): boolean {
+  return expeditions.some(e => !e.claimed && e.petIds.includes(petId));
+}
+
+export function getExploringPetIds(expeditions: Expedition[]): Set<string> {
+  const ids = new Set<string>();
+  expeditions.forEach(e => {
+    if (!e.claimed) {
+      e.petIds.forEach(id => ids.add(id));
+    }
+  });
+  return ids;
 }

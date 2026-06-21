@@ -3,15 +3,16 @@ import HomeGrid from './components/HomeGrid';
 import Shop from './components/Shop';
 import Collection from './components/Collection';
 import Achievements from './components/Achievements';
+import Expedition from './components/Expedition';
 import HatchModal from './components/HatchModal';
-import { getPetDef, EGG_TYPES } from './data';
-import type { Pet, GameState } from './store';
+import { getPetDef, EGG_TYPES, calcExpeditionRewards, EXPEDITION_DURATIONS } from './data';
+import type { Pet, GameState, Expedition as ExpeditionType, ExpeditionReward } from './store';
 import {
   loadState, saveState, resetState, createPet,
-  getEmptyCells, pickWeightedLevel,
+  getEmptyCells, pickWeightedLevel, getExploringPetIds,
 } from './store';
 
-type Tab = 'home' | 'shop' | 'collection' | 'achievements';
+type Tab = 'home' | 'shop' | 'collection' | 'achievements' | 'expedition';
 
 interface Toast {
   id: number;
@@ -29,16 +30,13 @@ export default function App() {
   const [newPetCell, setNewPetCell] = useState<number | null>(null);
   const [mergeCell, setMergeCell] = useState<number | null>(null);
 
-  // Persist state
   useEffect(() => { saveState(state); }, [state]);
 
-  // Check achievements on state change
   useEffect(() => {
-    // Import dynamically to avoid issues
     import('./data').then(({ ACHIEVEMENTS }) => {
       ACHIEVEMENTS.forEach(ach => {
         if (!state.unlockedAchievements.includes(ach.id) && ach.check(state.collected)) {
-          // Achievement ready to claim (don't auto-claim, let user click)
+          // Achievement ready to claim
         }
       });
     });
@@ -64,6 +62,13 @@ export default function App() {
     const fromPet = state.grid[fromIdx];
     const toPet = state.grid[toIdx];
     if (!fromPet || !toPet || fromPet.level !== toPet.level) return;
+
+    const exploringIds = getExploringPetIds(state.expeditions);
+    if (exploringIds.has(fromPet.id) || exploringIds.has(toPet.id)) {
+      showToast('探险中的宠物无法合成', 'info');
+      return;
+    }
+
     if (fromPet.level >= 10) {
       showToast('已达最高等级，无法继续合成', 'info');
       return;
@@ -89,25 +94,33 @@ export default function App() {
     setNewPetCell(toIdx);
     setTimeout(() => setNewPetCell(null), 600);
 
-    showToast(`合成成功！获得 Lv.${newLevel} ${def.name}`, 'success');
+    showToast('合成成功！获得 Lv.' + newLevel + ' ' + def.name, 'success');
 
-    // Auto-check and show achievement notifications
     import('./data').then(({ ACHIEVEMENTS }) => {
       ACHIEVEMENTS.forEach(ach => {
         if (!state.unlockedAchievements.includes(ach.id) && ach.check(newCollected)) {
-          showToast(`🏆 成就达成: ${ach.name}`, 'gold');
+          showToast('🏆 成就达成: ' + ach.name, 'gold');
         }
       });
     });
   }, [state, updateGrid, showToast]);
 
   const handleSwap = useCallback((fromIdx: number, toIdx: number) => {
+    const fromPet = state.grid[fromIdx];
+    const toPet = state.grid[toIdx];
+
+    const exploringIds = getExploringPetIds(state.expeditions);
+    if ((fromPet && exploringIds.has(fromPet.id)) || (toPet && exploringIds.has(toPet.id))) {
+      showToast('探险中的宠物无法移动', 'info');
+      return;
+    }
+
     const newGrid = [...state.grid];
     const temp = newGrid[fromIdx];
     newGrid[fromIdx] = newGrid[toIdx];
     newGrid[toIdx] = temp;
     updateGrid(newGrid);
-  }, [state.grid, updateGrid]);
+  }, [state.grid, state.expeditions, updateGrid, showToast]);
 
   const handleCheckin = useCallback(() => {
     const today = new Date().toISOString().split('T')[0];
@@ -165,7 +178,7 @@ export default function App() {
     setHatchPet(pet);
     setNewPetCell(cellIdx);
     setTimeout(() => setNewPetCell(null), 600);
-    showToast(`花费 ${egg.price} 金币购买了 ${egg.name}`, 'gold');
+    showToast('花费 ' + egg.price + ' 金币购买了 ' + egg.name, 'gold');
   }, [state, updateGrid, showToast]);
 
   const handleClaimAchievement = useCallback((id: string, reward: number) => {
@@ -175,18 +188,103 @@ export default function App() {
       unlockedAchievements: [...prev.unlockedAchievements, id],
       gold: prev.gold + reward,
     }));
-    showToast(`领取成就奖励 +${reward} 金币`, 'gold');
+    showToast('领取成就奖励 +' + reward + ' 金币', 'gold');
   }, [state.unlockedAchievements, showToast]);
 
   const handleSellPet = useCallback((idx: number) => {
     const pet = state.grid[idx];
     if (!pet) return;
+
+    const exploringIds = getExploringPetIds(state.expeditions);
+    if (exploringIds.has(pet.id)) {
+      showToast('探险中的宠物无法出售', 'info');
+      return;
+    }
+
     const def = getPetDef(pet.level);
     const newGrid = [...state.grid];
     newGrid[idx] = null;
     updateGrid(newGrid, { gold: state.gold + def.value });
-    showToast(`出售 ${def.name} 获得 ${def.value} 金币`, 'gold');
+    showToast('出售 ' + def.name + ' 获得 ' + def.value + ' 金币', 'gold');
   }, [state, updateGrid, showToast]);
+
+  const handleDispatchExpedition = useCallback((petIds: string[], hours: number) => {
+    const pets = state.grid.filter((p): p is Pet => p !== null && petIds.includes(p.id));
+    if (pets.length !== petIds.length) return;
+
+    const rewards = calcExpeditionRewards(pets, hours) as ExpeditionReward[];
+    const duration = hours * 3600000;
+
+    const newExpedition: ExpeditionType = {
+      petIds,
+      startTime: Date.now(),
+      duration,
+      rewards,
+      claimed: false,
+    };
+
+    setState(prev => ({
+      ...prev,
+      expeditions: [...prev.expeditions, newExpedition],
+    }));
+
+    const durationLabel = EXPEDITION_DURATIONS.find(d => d.hours === hours)?.label || (hours + '小时');
+    showToast('🚀 ' + pets.length + '只宠物已出发' + durationLabel + '探险！', 'success');
+  }, [state.grid, showToast]);
+
+  const handleClaimExpedition = useCallback((expIdx: number) => {
+    const exp = state.expeditions[expIdx];
+    if (!exp || exp.claimed) return;
+
+    const now = Date.now();
+    if (now - exp.startTime < exp.duration) return;
+
+    let goldGain = 0;
+    const newGrid = [...state.grid];
+    let newCollected = { ...state.collected };
+    const emptyCells = getEmptyCells(newGrid);
+    const rewardsText: string[] = [];
+
+    exp.rewards.forEach(reward => {
+      if (reward.type === 'gold' && reward.amount) {
+        goldGain += reward.amount;
+        rewardsText.push('💰 +' + reward.amount);
+      } else if (reward.type === 'egg' && reward.eggId) {
+        const egg = EGG_TYPES.find(e => e.id === reward.eggId);
+        if (egg) {
+          if (emptyCells.length > 0) {
+            const level = pickWeightedLevel(egg.minLevel, egg.maxLevel);
+            const pet = createPet(level);
+            const cellIdx = emptyCells.shift()!;
+            newGrid[cellIdx] = pet;
+            newCollected = { ...newCollected, [level]: true };
+            const def = getPetDef(level);
+            rewardsText.push('🥚 获得 ' + def.emoji + ' Lv.' + level + ' ' + def.name);
+            setHatchPet(pet);
+            setNewPetCell(cellIdx);
+            setTimeout(() => setNewPetCell(null), 600);
+          } else {
+            showToast('宠物格已满，蛋自动转化为金币', 'info');
+            goldGain += egg.price;
+            rewardsText.push('🥚 → +' + egg.price + '💰');
+          }
+        }
+      }
+    });
+
+    const newExpeditions = [...state.expeditions];
+    newExpeditions[expIdx] = { ...exp, claimed: true };
+
+    setState(prev => ({
+      ...prev,
+      grid: newGrid,
+      collected: newCollected,
+      gold: prev.gold + goldGain,
+      expeditions: newExpeditions,
+    }));
+
+    showToast('🎁 探险归来！' + rewardsText.join(' '), 'gold');
+  }, [state.expeditions, state.collected, state.grid, showToast]);
 
   const handleReset = useCallback(() => {
     if (window.confirm('确定要重置所有数据吗？此操作不可撤销。')) {
@@ -196,8 +294,9 @@ export default function App() {
     }
   }, [showToast]);
 
-  // Sell mode: long press on pet
   const [sellMode, setSellMode] = useState(false);
+
+  const exploringPetIds = getExploringPetIds(state.expeditions);
 
   const gridContent = tab === 'home' ? (
     <div className="page">
@@ -207,6 +306,7 @@ export default function App() {
         onSwap={handleSwap}
         newPetCell={newPetCell}
         mergeCell={mergeCell}
+        exploringPetIds={exploringPetIds}
       />
       <div className="grid-actions">
         <button className="btn btn-outline" onClick={() => setSellMode(!sellMode)}>
@@ -217,7 +317,7 @@ export default function App() {
         </button>
       </div>
       {sellMode && (
-        <SellPanel grid={state.grid} onSell={handleSellPet} />
+        <SellPanel grid={state.grid} onSell={handleSellPet} exploringPetIds={exploringPetIds} />
       )}
     </div>
   ) : null;
@@ -239,22 +339,33 @@ export default function App() {
           </div>
         </div>
         <div className="nav-tabs">
-          <button className={`nav-tab ${tab === 'home' ? 'active' : ''}`} onClick={() => setTab('home')}>
+          <button className={'nav-tab ' + (tab === 'home' ? 'active' : '')} onClick={() => setTab('home')}>
             🏠 家园
           </button>
-          <button className={`nav-tab ${tab === 'shop' ? 'active' : ''}`} onClick={() => setTab('shop')}>
+          <button className={'nav-tab ' + (tab === 'expedition' ? 'active' : '')} onClick={() => setTab('expedition')}>
+            🧭 探险
+          </button>
+          <button className={'nav-tab ' + (tab === 'shop' ? 'active' : '')} onClick={() => setTab('shop')}>
             🛒 商店
           </button>
-          <button className={`nav-tab ${tab === 'collection' ? 'active' : ''}`} onClick={() => setTab('collection')}>
+          <button className={'nav-tab ' + (tab === 'collection' ? 'active' : '')} onClick={() => setTab('collection')}>
             📖 图鉴
           </button>
-          <button className={`nav-tab ${tab === 'achievements' ? 'active' : ''}`} onClick={() => setTab('achievements')}>
+          <button className={'nav-tab ' + (tab === 'achievements' ? 'active' : '')} onClick={() => setTab('achievements')}>
             🏆 成就
           </button>
         </div>
       </header>
 
       {gridContent}
+      {tab === 'expedition' && (
+        <Expedition
+          grid={state.grid}
+          expeditions={state.expeditions}
+          onDispatch={handleDispatchExpedition}
+          onClaim={handleClaimExpedition}
+        />
+      )}
       {tab === 'shop' && (
         <Shop
           collected={state.collected}
@@ -277,7 +388,7 @@ export default function App() {
 
       <div className="toast-container">
         {toasts.map(t => (
-          <div key={t.id} className={`toast toast-${t.type.split(' ')[0]}`}>
+          <div key={t.id} className={'toast toast-' + t.type.split(' ')[0]}>
             {t.text}
           </div>
         ))}
@@ -286,19 +397,19 @@ export default function App() {
   );
 }
 
-function SellPanel({ grid, onSell }: { grid: (Pet | null)[], onSell: (idx: number) => void }) {
+function SellPanel({ grid, onSell, exploringPetIds }: { grid: (Pet | null)[], onSell: (idx: number) => void, exploringPetIds: Set<string> }) {
   const petsWithIdx = grid
     .map((pet, idx) => ({ pet, idx }))
-    .filter(x => x.pet !== null) as { pet: Pet; idx: number }[];
+    .filter(x => x.pet !== null && !exploringPetIds.has(x.pet.id)) as { pet: Pet; idx: number }[];
 
   if (petsWithIdx.length === 0) {
-    return <div className="hint-text">没有可出售的宠物</div>;
+    return <div className="hint-text">没有可出售的宠物（探险中的宠物不可出售）</div>;
   }
 
   return (
     <div style={{ marginTop: '12px' }}>
       <div style={{ fontSize: '13px', color: 'var(--text-dim)', marginBottom: '8px' }}>
-        点击出售宠物，获得对应金币
+        点击出售宠物，获得对应金币（探险中的宠物不可出售）
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
         {petsWithIdx.map(({ pet, idx }) => {

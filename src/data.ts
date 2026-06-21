@@ -62,3 +62,58 @@ export const RARITY_COLORS: Record<string, string> = {
   mythic: '#ef5350',
   supreme: '#ffd700',
 };
+
+export const MIN_TEAM_SIZE = 2;
+export const MAX_TEAM_SIZE = 5;
+export const MAX_EXPEDITIONS = 3;
+
+export const EXPEDITION_DURATIONS = [
+  { id: 'short', label: '短途', hours: 2, emoji: '🏃', multiplier: 1.0 },
+  { id: 'medium', label: '中途', hours: 6, emoji: '🚶', multiplier: 3.5 },
+  { id: 'long', label: '长途', hours: 12, emoji: '🧳', multiplier: 7.5 },
+  { id: 'epic', label: '远征', hours: 24, emoji: '⛺', multiplier: 16.0 },
+];
+
+export function formatRemaining(ms: number): string {
+  if (ms <= 0) return '已完成';
+  const hours = Math.floor(ms / 3600000);
+  const minutes = Math.floor((ms % 3600000) / 60000);
+  const seconds = Math.floor((ms % 60000) / 1000);
+  if (hours > 0) return `${hours}h ${minutes}m`;
+  if (minutes > 0) return `${minutes}m ${seconds}s`;
+  return `${seconds}s`;
+}
+
+export interface ExpeditionRewardPreview {
+  type: 'gold' | 'egg';
+  amount?: number;
+  eggId?: string;
+}
+
+export function calcExpeditionRewards(pets: { level: number }[], hours: number): ExpeditionRewardPreview[] {
+  const totalLevel = pets.reduce((s, p) => s + p.level, 0);
+  const rarities = new Set(pets.map(p => getPetDef(p.level).rarity));
+  const rarityCount = rarities.size;
+
+  const duration = EXPEDITION_DURATIONS.find(d => d.hours === hours);
+  const multiplier = duration?.multiplier || 1;
+
+  const baseGold = totalLevel * 10 * (1 + rarityCount * 0.15);
+  const goldAmount = Math.floor(baseGold * multiplier);
+
+  const rewards: ExpeditionRewardPreview[] = [
+    { type: 'gold', amount: goldAmount },
+  ];
+
+  if (rarityCount >= 3 && totalLevel >= 10) {
+    if (Math.random() < 0.4) {
+      const eggPool = EGG_TYPES.filter(e => e.maxLevel <= Math.min(5, Math.floor(totalLevel / 3) + 2));
+      if (eggPool.length > 0) {
+        const egg = eggPool[Math.floor(Math.random() * eggPool.length)];
+        rewards.push({ type: 'egg', eggId: egg.id });
+      }
+    }
+  }
+
+  return rewards;
+}
